@@ -25,12 +25,16 @@ If the current project already has a root `DESIGN.md`, read it first and follow 
 | **SaaS Product / Admin / Data Dashboard** | IBM Carbon + Ant Design | [profile-saas-dashboard.md](./references/profile-saas-dashboard.md) |
 | **Productivity Tool / Team Collaboration** *(Default)* | Microsoft Fluent 2 + Atlassian Design | [profile-productivity-collab.md](./references/profile-productivity-collab.md) |
 
-Then read the unified base tokens in [resources/tokens.css](./resources/tokens.css) (or [resources/tokens.json](./resources/tokens.json)).
+Then read:
+- Unified base tokens: [resources/tokens.css](./resources/tokens.css) (or [resources/tokens.json](./resources/tokens.json))
+- Accessibility, hit targets & WCAG 2.2 contrast rules: [references/accessibility-contrast.md](./references/accessibility-contrast.md)
 
-### Hard Token Constraints (All Profiles)
+### Hard Token & Accessibility Constraints (MUST — All Profiles)
 - **No arbitrary pixel literals**: Never hardcode raw `px`/`rem` values for `padding`, `margin`, `gap`, `border-radius`, `font-size`, or `box-shadow`. Use `var(--space-*)`, `var(--radius-*)`, `var(--font-size-*)`, `var(--control-height-*)`, `var(--shadow-*)`, and `var(--color-*)` exclusively.
 - **Single-system consistency**: Apply only the selected profile's semantic preset (`--grid-columns`, `--radius-card`, `--radius-control`, `--section-gap`, `--card-padding`, `--control-height-default`).
-- **Mobile safety (`< 600px`)**: Guarantee zero horizontal overflow (`scrollWidth <= clientWidth`), wrap wide tables in `.ds-table-scroll`, and enforce `>= 44px` (`--control-height-lg`) touch target height on all interactive controls.
+- **Hit targets & icons (Apple HIG + WCAG 2.2)**: Separate visual icon size (`16–24px`) from clickable hit area; guarantee `>= 44×44px` on mobile (`< 600px`), `>= 24×24px` (`32×32px` recommended) on desktop, and `>= 8px` gap between adjacent controls.
+- **WCAG 2.2 Contrast Minimum (1.4.3 / 1.4.11)**: Enforce `>= 4.5:1` for normal text, `>= 3.0:1` for large text (`>= 24px` or `>= 18.66px` bold) and UI borders, and never use color alone to convey meaning.
+- **Mobile safety (`< 600px`)**: Guarantee zero horizontal overflow (`scrollWidth <= clientWidth`), wrap wide tables in `.ds-table-scroll`, and use `min-height` (never fixed `height` + `overflow: hidden`) so text scales up to 200%.
 
 ## Step 2 — Run Static Design Token Audit
 

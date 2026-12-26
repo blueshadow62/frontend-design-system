@@ -92,11 +92,12 @@
 
   --color-border-subtle: #E2E8F0;
   --color-border-default: #CBD5E1;
-  --color-border-strong: #94A3B8;
+  --color-border-control: #768396;
+  --color-border-strong: #64748B;
 
   --color-text-primary: #111827;
   --color-text-secondary: #4B5563;
-  --color-text-muted: #6B7280;
+  --color-text-muted: #596370;
   --color-text-inverse: #FFFFFF;
 
   --color-brand-primary: #1D4ED8;
@@ -208,4 +209,39 @@ body {
   width: 100%;
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
+}
+
+/* ==========================================================================
+   Accessibility & Hit-Target Safeguards (Apple HIG + W3C WCAG 2.2)
+   ========================================================================== */
+:focus-visible {
+  outline: 2px solid var(--color-brand-primary);
+  outline-offset: 2px;
+}
+
+.ds-icon-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--control-height-sm);
+  min-height: var(--control-height-sm);
+}
+
+@media (max-width: 599px) {
+  .ds-icon-btn {
+    min-width: var(--control-height-lg);
+    min-height: var(--control-height-lg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

@@ -14,7 +14,7 @@ This skill solves that by enforcing a mandatory 4-step workflow:
 1. **Read Standards First** — Pick exactly **one** design profile for the project and load unified Design Tokens (`resources/tokens.css` / `tokens.json`).
 2. **Design Tokens Only** — Forbid arbitrary `px`/`rem` literals for spacing, border radius, font sizes, shadows, and control heights.
 3. **Static Token Audit (`audit_tokens.py`)** — Catch hardcoded values automatically and suggest the closest semantic token.
-4. **Real-Browser Visual Inspection (`visual_inspect.py`)** — Render the page in headless Chromium/Chrome/Edge at Desktop (`1440×900`), Tablet (`834×1194`), and Mobile (`390×844`), verify overflow, typography hierarchy, and mobile touch targets (`≥ 44px`), inspect screenshots, and auto-fix any defects.
+4. **Real-Browser Visual Inspection (`visual_inspect.py`)** — Render the page in headless Chromium/Chrome/Edge at Desktop (`1440×900`), Tablet (`834×1194`), and Mobile (`390×844`), measure real **W3C WCAG 2.2 contrast ratios** (`≥ 4.5:1` normal / `≥ 3.0:1` large), **Apple HIG hit-target dimensions** (`≥ 44×44px` mobile / `≥ 24×24px` desktop), overflow, and typography hierarchy, inspect screenshots, and auto-fix any defects.
 
 ---
 

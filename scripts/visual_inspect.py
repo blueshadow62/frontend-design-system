@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
 """
-Real-Browser Visual & Layout Inspector for DESIGN.md (Fluent 2 + Atlassian).
+Real-Browser Visual & Layout Inspector for DESIGN.md.
 Captures Desktop (1440x900), Tablet (834x1194), and Mobile (390x844) screenshots
-via Playwright and validates layout alignment, overflow, typography hierarchy,
-whitespace margins, and mobile touch targets.
+via Playwright and validates:
+  1. Horizontal overflow (0px)
+  2. Typography hierarchy (H1 > H2 >= Body >= 14px, min >= 12px)
+  3. Hit target dimensions (Mobile >= 44x44px, Desktop/Tablet >= 24x24px)
+  4. W3C WCAG 2.2 text contrast ratios (Normal >= 4.5:1, Large >= 3.0:1)
 
 Usage:
     python visual_inspect.py --target <html_file_or_url> --out <output_dir>
@@ -18,9 +21,9 @@ from urllib.parse import urlparse
 from playwright.sync_api import sync_playwright
 
 VIEWPORTS = [
-    {"name": "desktop", "width": 1440, "height": 900, "is_mobile": False, "min_margin": 24},
-    {"name": "tablet", "width": 834, "height": 1194, "is_mobile": False, "min_margin": 16},
-    {"name": "mobile", "width": 390, "height": 844, "is_mobile": True, "min_margin": 12},
+    {"name": "desktop", "width": 1440, "height": 900, "is_mobile": False},
+    {"name": "tablet", "width": 834, "height": 1194, "is_mobile": False},
+    {"name": "mobile", "width": 390, "height": 844, "is_mobile": True},
 ]
 
 DOM_INSPECT_JS = """
@@ -31,7 +34,60 @@ DOM_INSPECT_JS = """
   const scrollWidth = Math.max(docEl.scrollWidth, body ? body.scrollWidth : 0);
   const horizontalOverflow = scrollWidth - viewportWidth;
 
-  // Typography hierarchy check
+  // --- Helper: parse rgb/rgba & compute WCAG 2.2 contrast ---
+  const parseRgba = (str) => {
+    if (!str || str === 'transparent') return [0, 0, 0, 0];
+    const m = str.match(/rgba?\\((\\d+\\.?\\d*),\\s*(\\d+\\.?\\d*),\\s*(\\d+\\.?\\d*)(?:,\\s*(\\d+\\.?\\d*))?\\)/);
+    if (!m) return null;
+    return [parseFloat(m[1]), parseFloat(m[2]), parseFloat(m[3]), m[4] !== undefined ? parseFloat(m[4]) : 1];
+  };
+
+  const compositeOver = (fg, bg) => {
+    const a = fg[3];
+    if (a >= 1) return [fg[0], fg[1], fg[2], 1];
+    return [
+      fg[0] * a + bg[0] * (1 - a),
+      fg[1] * a + bg[1] * (1 - a),
+      fg[2] * a + bg[2] * (1 - a),
+      1,
+    ];
+  };
+
+  const getEffectiveBg = (el) => {
+    const layers = [];
+    let cur = el;
+    while (cur && cur.nodeType === 1) {
+      const bg = parseRgba(window.getComputedStyle(cur).backgroundColor);
+      if (bg && bg[3] > 0) {
+        layers.push(bg);
+        if (bg[3] >= 0.999) break;
+      }
+      cur = cur.parentElement;
+    }
+    let result = [255, 255, 255, 1];
+    for (let i = layers.length - 1; i >= 0; i--) {
+      result = compositeOver(layers[i], result);
+    }
+    return result;
+  };
+
+  const relLuminance = ([r, g, b]) => {
+    const toLin = (c) => {
+      const s = c / 255;
+      return s <= 0.04045 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+    };
+    return 0.2126 * toLin(r) + 0.7152 * toLin(g) + 0.0722 * toLin(b);
+  };
+
+  const contrastRatio = (c1, c2) => {
+    const l1 = relLuminance(c1);
+    const l2 = relLuminance(c2);
+    const lighter = Math.max(l1, l2);
+    const darker = Math.min(l1, l2);
+    return (lighter + 0.05) / (darker + 0.05);
+  };
+
+  // --- 1. Typography hierarchy check ---
   const getMaxFontSize = (selector) => {
     const els = Array.from(document.querySelectorAll(selector)).filter(el => {
       const style = window.getComputedStyle(el);
@@ -47,50 +103,83 @@ DOM_INSPECT_JS = """
   const h3Size = getMaxFontSize('h3');
   const bodySize = parseFloat(window.getComputedStyle(body).fontSize);
 
-  // Smallest visible text check
+  // --- 2. Visible text size & WCAG 2.2 contrast audit ---
   let minVisibleFontSize = 999;
-  const textEls = document.querySelectorAll('p, span, a, button, label, li, td, th, input, select');
+  let minContrastRatio = 999;
+  let minContrastSample = null;
+  const contrastViolations = [];
+
+  const textEls = document.querySelectorAll('h1, h2, h3, h4, p, span, a, button, label, li, td, th, input, select, code');
   for (const el of textEls) {
-    if (!el.textContent || !el.textContent.trim()) continue;
+    if (el.disabled || el.getAttribute('aria-disabled') === 'true') continue;
+    const directText = Array.from(el.childNodes)
+      .filter(n => n.nodeType === 3)
+      .map(n => n.textContent.trim())
+      .join(' ')
+      .trim();
+    const labelText = directText || (el.tagName === 'INPUT' ? (el.value || '') : '') || (el.tagName === 'SELECT' ? (el.options?.[el.selectedIndex]?.text || '') : '');
+    if (!labelText) continue;
+
+    const style = window.getComputedStyle(el);
+    const rect = el.getBoundingClientRect();
+    if (style.display === 'none' || style.visibility === 'hidden' || parseFloat(style.opacity) === 0 || rect.width === 0 || rect.height === 0) continue;
+
+    const fs = parseFloat(style.fontSize);
+    if (fs > 0 && fs < minVisibleFontSize) minVisibleFontSize = fs;
+
+    const fgRaw = parseRgba(style.color);
+    if (!fgRaw) continue;
+    const bg = getEffectiveBg(el);
+    const fg = compositeOver(fgRaw, bg);
+    const ratio = contrastRatio(fg, bg);
+    const rounded = Math.round(ratio * 100) / 100;
+
+    const weight = parseInt(style.fontWeight, 10) || 400;
+    const isLarge = fs >= 24 || (fs >= 18.66 && weight >= 700);
+    const required = isLarge ? 3.0 : 4.5;
+
+    if (rounded < minContrastRatio) {
+      minContrastRatio = rounded;
+      minContrastSample = { tag: el.tagName.toLowerCase(), text: labelText.slice(0, 30), ratio: rounded, required };
+    }
+
+    if (ratio < required) {
+      contrastViolations.push({
+        tag: el.tagName.toLowerCase(),
+        text: labelText.slice(0, 35),
+        fontSize: fs,
+        ratio: rounded,
+        required,
+      });
+    }
+  }
+  if (minVisibleFontSize === 999) minVisibleFontSize = bodySize;
+  if (minContrastRatio === 999) minContrastRatio = null;
+
+  // --- 3. Hit target size check (Mobile >= 44x44px, Desktop/Tablet >= 24x24px) ---
+  const minTargetRequired = cfg.is_mobile ? 43.5 : 23.5;
+  const smallTargets = [];
+  let minTargetWidth = 9999;
+  let minTargetHeight = 9999;
+
+  const controls = document.querySelectorAll('button, input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]), select, a[role="button"], .btn, .ds-icon-btn');
+  for (const el of controls) {
+    if (el.disabled) continue;
     const style = window.getComputedStyle(el);
     const rect = el.getBoundingClientRect();
     if (style.display === 'none' || style.visibility === 'hidden' || rect.width === 0 || rect.height === 0) continue;
-    const fs = parseFloat(style.fontSize);
-    if (fs > 0 && fs < minVisibleFontSize) minVisibleFontSize = fs;
-  }
-  if (minVisibleFontSize === 999) minVisibleFontSize = bodySize;
 
-  // Touch target check on mobile (interactive elements >= 44px height)
-  const smallTouchTargets = [];
-  if (cfg.is_mobile) {
-    const controls = document.querySelectorAll('button, input:not([type="hidden"]):not([type="checkbox"]):not([type="radio"]), select, a[role="button"], .btn');
-    for (const el of controls) {
-      const style = window.getComputedStyle(el);
-      const rect = el.getBoundingClientRect();
-      if (style.display === 'none' || style.visibility === 'hidden' || rect.width === 0 || rect.height === 0) continue;
-      if (rect.height < 43.5) {
-        smallTouchTargets.push({
-          tag: el.tagName.toLowerCase(),
-          text: (el.innerText || el.getAttribute('aria-label') || el.name || '').trim().slice(0, 40),
-          height: Math.round(rect.height * 10) / 10,
-          width: Math.round(rect.width * 10) / 10,
-        });
-      }
+    if (rect.width < minTargetWidth) minTargetWidth = Math.round(rect.width * 10) / 10;
+    if (rect.height < minTargetHeight) minTargetHeight = Math.round(rect.height * 10) / 10;
+
+    if (rect.height < minTargetRequired || rect.width < minTargetRequired) {
+      smallTargets.push({
+        tag: el.tagName.toLowerCase(),
+        text: (el.innerText || el.getAttribute('aria-label') || el.name || '').trim().slice(0, 35),
+        width: Math.round(rect.width * 10) / 10,
+        height: Math.round(rect.height * 10) / 10,
+      });
     }
-  }
-
-  // Primary CTA count check
-  const primaryButtons = Array.from(document.querySelectorAll('button.primary, .btn-primary, [data-variant="primary"]')).filter(el => {
-    const rect = el.getBoundingClientRect();
-    return rect.width > 0 && rect.height > 0;
-  }).length;
-
-  // Outer margin check on main container
-  const mainContainer = document.querySelector('.ds-container, main');
-  let outerPaddingLeft = null;
-  if (mainContainer) {
-    const cs = window.getComputedStyle(mainContainer);
-    outerPaddingLeft = parseFloat(cs.paddingLeft);
   }
 
   return {
@@ -104,9 +193,17 @@ DOM_INSPECT_JS = """
       body: bodySize,
       minVisible: minVisibleFontSize,
     },
-    smallTouchTargets,
-    primaryButtons,
-    outerPaddingLeft,
+    contrast: {
+      minRatio: minContrastRatio,
+      minSample: minContrastSample,
+      violations: contrastViolations,
+    },
+    hitTargets: {
+      requiredPx: cfg.is_mobile ? 44 : 24,
+      minWidth: minTargetWidth === 9999 ? null : minTargetWidth,
+      minHeight: minTargetHeight === 9999 ? null : minTargetHeight,
+      smallTargets,
+    },
   };
 }
 """
@@ -166,12 +263,23 @@ def evaluate_metrics(vp_name: str, is_mobile: bool, metrics: dict) -> list[dict]
             "message": f"Visual hierarchy broken: H1 ({typo['h1']}px) must be larger than Body ({typo['body']}px).",
         })
 
-    if is_mobile and metrics["smallTouchTargets"]:
+    contrast_violations = metrics["contrast"]["violations"]
+    if contrast_violations:
         issues.append({
             "severity": "error",
             "viewport": vp_name,
-            "code": "MOBILE_TOUCH_TARGET_TOO_SMALL",
-            "message": f"{len(metrics['smallTouchTargets'])} interactive control(s) on mobile have height < 44px: {metrics['smallTouchTargets'][:5]}",
+            "code": "WCAG_CONTRAST_FAIL",
+            "message": f"{len(contrast_violations)} element(s) failed WCAG 2.2 contrast minimum: {contrast_violations[:5]}",
+        })
+
+    small_targets = metrics["hitTargets"]["smallTargets"]
+    if small_targets:
+        req = metrics["hitTargets"]["requiredPx"]
+        issues.append({
+            "severity": "error",
+            "viewport": vp_name,
+            "code": "HIT_TARGET_TOO_SMALL",
+            "message": f"{len(small_targets)} interactive control(s) smaller than {req}x{req}px: {small_targets[:5]}",
         })
 
     return issues
@@ -192,7 +300,7 @@ def launch_browser(p):
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Capture rendered screenshots and inspect layout metrics.")
+    parser = argparse.ArgumentParser(description="Capture rendered screenshots and inspect layout, hit targets, and WCAG 2.2 contrast.")
     parser.add_argument("--target", required=True, help="Local HTML file path or http(s) URL")
     parser.add_argument("--out", required=True, help="Output directory for screenshots and reports")
     args = parser.parse_args()
@@ -245,29 +353,31 @@ def main() -> int:
 
         browser.close()
 
-    # Write JSON report
     json_path = out_dir / "report.json"
     json_path.write_text(json.dumps(results, ensure_ascii=False, indent=2), encoding="utf-8")
 
-    # Write Markdown summary
     status = "PASS" if not results["issues"] else "FAIL"
     md_lines = [
-        f"# Visual Inspection Report ({status})",
+        f"# Visual & Accessibility Inspection Report ({status})",
         "",
         f"- **Target**: `{url}`",
         f"- **Total Issues**: `{len(results['issues'])}`",
         "",
-        "## Viewport Summary",
+        "## Measured Metrics by Viewport",
         "",
-        "| Viewport | Resolution | Overflow | H1 / H2 / Body (px) | Mobile Touch Issues | Screenshot |",
-        "| :--- | :---: | :---: | :---: | :---: | :--- |",
+        "| Viewport | Resolution | Overflow | H1 / H2 / Body (px) | Min Contrast | Min Hit Target (W×H) | Issues | Screenshot |",
+        "| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :--- |",
     ]
     for name, data in results["viewports"].items():
         m = data["metrics"]
         t = m["typography"]
+        c = m["contrast"]
+        h = m["hitTargets"]
+        min_c = f"{c['minRatio']}:1" if c["minRatio"] is not None else "N/A"
+        min_h = f"{h['minWidth']}×{h['minHeight']}px" if h["minWidth"] is not None else "N/A"
         md_lines.append(
             f"| {name} | {data['size']} | {m['horizontalOverflow']}px | "
-            f"{t['h1']} / {t['h2']} / {t['body']} | {len(m['smallTouchTargets'])} | `{Path(data['screenshot']).name}` |"
+            f"{t['h1']} / {t['h2']} / {t['body']} | {min_c} | {min_h} | {len(data['issues'])} | `{Path(data['screenshot']).name}` |"
         )
 
     if results["issues"]:
@@ -275,7 +385,7 @@ def main() -> int:
         for issue in results["issues"]:
             md_lines.append(f"- **[{issue['viewport'].upper()}] {issue['code']}**: {issue['message']}")
     else:
-        md_lines.extend(["", "## Result", "", "All automated layout, typography, overflow, and mobile touch-target checks passed. Proceed with visual review of `desktop.png`, `tablet.png`, and `mobile.png`."])
+        md_lines.extend(["", "## Result", "", "All automated layout, typography, overflow, WCAG 2.2 contrast, and hit-target checks passed. Proceed with visual review of `desktop.png`, `tablet.png`, and `mobile.png`."])
 
     md_path = out_dir / "report.md"
     md_path.write_text("\n".join(md_lines) + "\n", encoding="utf-8")
@@ -283,7 +393,12 @@ def main() -> int:
     print(f"[Visual Inspect] Status: {status} | Issues: {len(results['issues'])}")
     print(f"[Visual Inspect] Report: {md_path}")
     for name, data in results["viewports"].items():
-        print(f"  - {name}: {data['screenshot']}")
+        m = data["metrics"]
+        print(
+            f"  - {name}: overflow={m['horizontalOverflow']}px, "
+            f"minContrast={m['contrast']['minRatio']}:1, "
+            f"minTarget={m['hitTargets']['minWidth']}x{m['hitTargets']['minHeight']}px"
+        )
 
     return 0 if not results["issues"] else 1
 
