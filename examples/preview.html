@@ -1,0 +1,366 @@
+﻿<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Design System Preview — Fluent 2 + Atlassian</title>
+  <link rel="stylesheet" href="../resources/tokens.css">
+  <style>
+    .app-header {
+      background: var(--color-bg-surface);
+      border-bottom: 1px solid var(--color-border-subtle);
+      position: sticky;
+      top: var(--space-0);
+      z-index: var(--z-sticky);
+    }
+
+    .header-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-200);
+      padding-block: var(--space-200);
+      flex-wrap: wrap;
+    }
+
+    .brand-group {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-050);
+    }
+
+    .brand-badge {
+      display: inline-flex;
+      align-items: center;
+      width: fit-content;
+      padding: var(--space-025) var(--space-100);
+      border-radius: var(--radius-pill);
+      background: var(--color-brand-subtle);
+      color: var(--color-brand-primary);
+      font-size: var(--font-size-caption);
+      font-weight: var(--font-weight-semibold);
+      line-height: var(--line-height-caption);
+    }
+
+    h1 {
+      margin: var(--space-0);
+      font-size: var(--font-size-h1);
+      line-height: var(--line-height-h1);
+      font-weight: var(--font-weight-bold);
+      color: var(--color-text-primary);
+    }
+
+    h2 {
+      margin: var(--space-0) var(--space-0) var(--space-150) var(--space-0);
+      font-size: var(--font-size-h2);
+      line-height: var(--line-height-h2);
+      font-weight: var(--font-weight-semibold);
+      color: var(--color-text-primary);
+    }
+
+    h3 {
+      margin: var(--space-0) var(--space-0) var(--space-100) var(--space-0);
+      font-size: var(--font-size-h3);
+      line-height: var(--line-height-h3);
+      font-weight: var(--font-weight-semibold);
+      color: var(--color-text-primary);
+    }
+
+    .subtitle {
+      margin: var(--space-0);
+      font-size: var(--font-size-body);
+      color: var(--color-text-secondary);
+    }
+
+    .action-bar {
+      display: flex;
+      align-items: center;
+      gap: var(--space-100);
+      flex-wrap: wrap;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: var(--space-075);
+      min-height: var(--control-height-md);
+      padding: var(--space-0) var(--space-200);
+      border-radius: var(--radius-md);
+      border: 1px solid var(--color-border-default);
+      background: var(--color-bg-surface);
+      color: var(--color-text-primary);
+      font-family: inherit;
+      font-size: var(--font-size-body);
+      font-weight: var(--font-weight-medium);
+      cursor: pointer;
+      transition: background var(--duration-fast) var(--easing-standard), border-color var(--duration-fast) var(--easing-standard);
+    }
+
+    .btn:hover {
+      background: var(--color-bg-hover);
+      border-color: var(--color-border-strong);
+    }
+
+    .btn-primary {
+      background: var(--color-brand-primary);
+      border-color: var(--color-brand-primary);
+      color: var(--color-text-inverse);
+      font-weight: var(--font-weight-semibold);
+    }
+
+    .btn-primary:hover {
+      background: var(--color-brand-hover);
+      border-color: var(--color-brand-hover);
+    }
+
+    main {
+      padding-block: var(--space-400);
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-400);
+    }
+
+    .kpi-card {
+      grid-column: span 3;
+      background: var(--color-bg-surface);
+      border: 1px solid var(--color-border-subtle);
+      border-radius: var(--radius-lg);
+      padding: var(--space-250);
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-100);
+    }
+
+    .kpi-label {
+      font-size: var(--font-size-caption);
+      font-weight: var(--font-weight-medium);
+      color: var(--color-text-muted);
+    }
+
+    .kpi-value {
+      font-size: var(--font-size-display);
+      line-height: var(--line-height-display);
+      font-weight: var(--font-weight-bold);
+      color: var(--color-text-primary);
+    }
+
+    .kpi-meta {
+      font-size: var(--font-size-body-sm);
+      color: var(--color-success-text);
+    }
+
+    .panel {
+      background: var(--color-bg-surface);
+      border: 1px solid var(--color-border-subtle);
+      border-radius: var(--radius-lg);
+      padding: var(--space-300);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .span-8 { grid-column: span 8; }
+    .span-4 { grid-column: span 4; }
+
+    .form-grid {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-200);
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-075);
+    }
+
+    .field label {
+      font-size: var(--font-size-caption);
+      font-weight: var(--font-weight-semibold);
+      color: var(--color-text-secondary);
+    }
+
+    .field input,
+    .field select {
+      min-height: var(--control-height-md);
+      padding: var(--space-0) var(--space-150);
+      border: 1px solid var(--color-border-default);
+      border-radius: var(--radius-md);
+      background: var(--color-bg-surface);
+      color: var(--color-text-primary);
+      font-family: inherit;
+      font-size: var(--font-size-body);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 520px;
+    }
+
+    th, td {
+      padding: var(--space-150) var(--space-200);
+      text-align: left;
+      border-bottom: 1px solid var(--color-border-subtle);
+      font-size: var(--font-size-body);
+    }
+
+    th {
+      font-size: var(--font-size-caption);
+      font-weight: var(--font-weight-semibold);
+      color: var(--color-text-secondary);
+      background: var(--color-bg-subtle);
+    }
+
+    td.num, th.num {
+      text-align: right;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      padding: var(--space-025) var(--space-100);
+      border-radius: var(--radius-sm);
+      font-size: var(--font-size-caption);
+      font-weight: var(--font-weight-semibold);
+      background: var(--color-success-bg);
+      color: var(--color-success-text);
+      border: 1px solid var(--color-success-border);
+    }
+
+    /* Responsive Adaptation */
+    @media (max-width: 1199px) {
+      .kpi-card { grid-column: span 6; }
+      .span-8, .span-4 { grid-column: span 12; }
+    }
+
+    @media (max-width: 839px) {
+      .kpi-card { grid-column: span 4; }
+      .span-8, .span-4 { grid-column: span 8; }
+    }
+
+    @media (max-width: 599px) {
+      .kpi-card { grid-column: span 4; }
+      .span-8, .span-4 { grid-column: span 4; }
+      .btn,
+      .field input,
+      .field select {
+        min-height: var(--control-height-lg);
+      }
+      .action-bar {
+        width: 100%;
+      }
+      .action-bar .btn {
+        flex: 1 1 auto;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="app-header">
+    <div class="ds-container header-inner">
+      <div class="brand-group">
+        <span class="brand-badge">Fluent 2 + Atlassian Design System</span>
+        <h1>업무용 대시보드 &amp; 토큰 검증 시편</h1>
+        <p class="subtitle">12열 그리드 · 4px/8px 간격 체계 · 반응형 브레이크포인트 및 모바일 터치 타깃 검증</p>
+      </div>
+      <div class="action-bar">
+        <button type="button" class="btn">토큰 내보내기</button>
+        <button type="button" class="btn btn-primary">새 페이지 만들기</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="ds-container">
+    <section aria-label="핵심 지표">
+      <h2>핵심 디자인 시스템 지표</h2>
+      <div class="ds-grid">
+        <article class="kpi-card">
+          <span class="kpi-label">기본 간격 단위</span>
+          <span class="kpi-value ds-tabular">4px</span>
+          <span class="kpi-meta">8px 주 리듬 (Atlassian 100%)</span>
+        </article>
+        <article class="kpi-card">
+          <span class="kpi-label">웹 표준 그리드</span>
+          <span class="kpi-value ds-tabular">12열</span>
+          <span class="kpi-meta">태블릿 8열 · 모바일 4열</span>
+        </article>
+        <article class="kpi-card">
+          <span class="kpi-label">모바일 터치 최소 높이</span>
+          <span class="kpi-value ds-tabular">44px</span>
+          <span class="kpi-meta">Apple HIG 안전 기준 준수</span>
+        </article>
+        <article class="kpi-card">
+          <span class="kpi-label">토큰 위반 건수</span>
+          <span class="kpi-value ds-tabular">0건</span>
+          <span class="kpi-meta">정적 감사 자동 검증</span>
+        </article>
+      </div>
+    </section>
+
+    <section class="ds-grid" aria-label="토큰 표 및 필터">
+      <div class="panel span-8">
+        <h2>간격 토큰 스케일</h2>
+        <div class="ds-table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>토큰 이름</th>
+                <th>용도</th>
+                <th class="num">픽셀 값</th>
+                <th>상태</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>--space-100</code></td>
+                <td>기본 컴포넌트 내부 간격</td>
+                <td class="num ds-tabular">8px</td>
+                <td><span class="status-pill">표준</span></td>
+              </tr>
+              <tr>
+                <td><code>--space-200</code></td>
+                <td>표준 카드 패딩 · 모바일 마진</td>
+                <td class="num ds-tabular">16px</td>
+                <td><span class="status-pill">표준</span></td>
+              </tr>
+              <tr>
+                <td><code>--space-300</code></td>
+                <td>패널 패딩 · 데스크톱 거터</td>
+                <td class="num ds-tabular">24px</td>
+                <td><span class="status-pill">표준</span></td>
+              </tr>
+              <tr>
+                <td><code>--space-400</code></td>
+                <td>섹션 간 수직 여백 · 데스크톱 마진</td>
+                <td class="num ds-tabular">32px</td>
+                <td><span class="status-pill">표준</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <aside class="panel span-4">
+        <h3>빠른 필터 설정</h3>
+        <form class="form-grid" onsubmit="return false;">
+          <div class="field">
+            <label for="vp-select">기준 브레이크포인트</label>
+            <select id="vp-select">
+              <option>Large Desktop (≥ 1200px)</option>
+              <option>Medium Tablet (600–839px)</option>
+              <option>Compact Mobile (&lt; 600px)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="page-name">대상 페이지 이름</label>
+            <input id="page-name" type="text" placeholder="예: 시간표 관리 대시보드">
+          </div>
+          <button type="submit" class="btn">필터 적용</button>
+        </form>
+      </aside>
+    </section>
+  </main>
+</body>
+</html>
+
